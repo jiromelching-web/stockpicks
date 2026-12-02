@@ -41,7 +41,7 @@ input,select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(-
 .sc{text-align:center;flex:none;min-width:58px}.sc .n{font-size:21px;font-weight:800;line-height:1}.sc .l{font-size:10.5px;color:var(--mut);margin-top:2px}
 .hi{color:var(--a)}.md{color:var(--amb)}.lo{color:var(--mut)}
 .qv{display:flex;gap:6px;margin-top:4px}.pill{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;background:#eef2f0;color:var(--ink)}
-.pill.q{background:#e5f1ff;color:#1b4f9c}.pill.v{background:#e7f6ee;color:#14633f}
+.pill.q{background:#e5f1ff;color:#1b4f9c}.pill.rx{background:#fff1d6;color:#8a5a00}.pill.v{background:#e7f6ee;color:#14633f}
 .det{display:none;border-top:1px solid var(--line);padding:11px 12px;background:#fbfdfc}.card.open .det{display:block}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px 8px;margin-bottom:10px}
 .m{background:#fff;border:1px solid var(--line);border-radius:9px;padding:6px 8px}.m .k{font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.3px}.m .vv{font-weight:700;font-size:14px}
@@ -66,6 +66,7 @@ footer{font-size:11.5px;color:var(--mut);text-align:center;padding:6px 14px calc
   <button data-t="top" class="on">Top 10</button>
   <button data-t="sec">Sectors</button>
   <button data-t="under">Undervalued</button>
+  <button data-t="u25">Under $25</button>
   <button data-t="find">Find</button>
   <button data-t="how">How it works</button>
 </nav></div>
@@ -107,14 +108,14 @@ async function refresh(){
   b.disabled=false;b.textContent='↻ Refresh';
 }
 
-function card(s,rank,key){
+function card(s,rank,key,relaxed){
   const open=S.open.has(key);const sc=s.combined;
   const nw=S.n[s.ticker]||[];
   const m=(k,v)=>`<div class="m"><div class="k">${k}</div><div class="vv">${v}</div></div>`;
   const bar=(l,v,c)=>`<div class="br"><div class="lab">${l}</div><div class="bar"><i class="${c||''}" style="width:${v==null?0:v}%"></i></div><div class="val">${v==null?'–':Math.round(v)}</div></div>`;
   return `<div class="card ${open?'open':''}" data-k="${esc(key)}"><div class="top">${rank?`<div class="rank">${rank}</div>`:''}
   <div class="mid"><div class="tk">${esc(s.ticker)}</div><div class="nm">${esc(s.name)}</div><div class="sub">${esc(s.sector||'')}${s.industry?' · '+esc(s.industry):''}</div>
-  <div class="qv"><span class="pill q">Quality/Growth ${s.q==null?'–':Math.round(s.q)}</span><span class="pill v">Value ${s.v==null?'–':Math.round(s.v)}</span></div></div>
+  <div class="qv"><span class="pill q">Quality/Growth ${s.q==null?'–':Math.round(s.q)}</span><span class="pill v">Value ${s.v==null?'–':Math.round(s.v)}</span>${relaxed?'<span class="pill rx">relaxed floors</span>':''}</div></div>
   <div class="sc"><div class="n ${cls(sc)}">${sc==null?'–':Math.round(sc)}</div><div class="l">${usd(s.price)}</div></div></div>
   <div class="det"><div class="grid">
    ${m('Market cap',mc(s.mcap))}${m('Revenue growth',spc(s.rev_g))}${m('EPS growth',spc(s.eps_g))}
@@ -145,6 +146,11 @@ function render(){
     h+=`<div class="note"><b>Top 10 picks</b> — highest combined score (60% Quality/Growth, 40% Value) with at most 2 per sector. Tap a card for details, reasons and news. Educational screen, not advice.</div>`+(L.top10_strict<L.top10.length?cards(L.top10.slice(0,L.top10_strict),'top')+`<div class="note warn">Only ${L.top10_strict} stock${L.top10_strict==1?'':'s'} in ${IDXN[S.idx]} pass every floor (see How it works). The rest are the next-highest combined scores and miss at least one floor.</div>`+L.top10.slice(L.top10_strict).map((t,i)=>byT[t]?card(byT[t],L.top10_strict+i+1,'top:'+t):'').join(''):cards(L.top10,'top'));
   }else if(S.tab==='under'){
     h+=`<div class="note"><b>Undervalued</b> — top 10 by Value score among stocks with a Quality/Growth score of 50 or more and positive operating profit (max 3 per sector). Cheap can stay cheap; check the reasons.</div>`+cards(L.undervalued,'under');
+  }else if(S.tab==='u25'){
+    const rel=new Set(L.under25_relaxed||[]);const nr=rel.size;
+    const nn=L.under25.length;
+    h+=`<div class="note"><b>Under $25</b> — same Value score and Quality/Growth floor (50) as Undervalued, limited to stocks priced below $25 at the last close. Top 10 by Value, max 3 per sector. ${L.under25_strict_candidates} stock${L.under25_strict_candidates==1?'':'s'} in ${IDXN[S.idx]} qualif${L.under25_strict_candidates==1?'ies':'y'} at the standard floors${nr?`; fewer than 10 qualified, so this list also allows a $1B+ market cap and 2+ analysts (tagged <b>relaxed floors</b>)`:''}.${nn<10?` ${nn?`Only ${nn} ${nn==1?'stock':'stocks'} to show here`:'Nothing to show here'}: very few stocks in this index trade under $25 and pass the Quality/Growth floor.`:''} Low-priced stocks can be riskier; check the reasons.</div>`;
+    h+=L.under25.length?L.under25.map((t,i)=>byT[t]?card(byT[t],i+1,'u25:'+t,rel.has(t)):'').join(''):'<div class="empty">No stocks under $25 qualify in this index.</div>';
   }else if(S.tab==='sec'){
     const isS=S.mode==='sector',grp=isS?L.sectors:L.industries,names=Object.keys(grp);
     h+=`<div class="tools"><div class="seg"><button data-m="sector" class="${isS?'on':''}">Sector</button><button data-m="industry" class="${isS?'':'on'}">Industry</button></div>
@@ -173,6 +179,7 @@ function render(){
     <div class="box"><h3>Combined score and the lists</h3><ul><li><b>Combined</b> = 60% Quality/Growth + 40% Value: quality growth at a sensible price.</li>
      <li><b>Top 10:</b> market cap ≥ $10B, 5+ analysts, Quality/Growth ≥ 60, Value ≥ 40, positive operating margin and free cash flow, and not in a steep slump (6-month return above −40%). Max 2 per sector. If an index filter leaves fewer than 10 that qualify, the remaining slots show the next-best combined scores and are labeled.</li>
      <li><b>Undervalued:</b> market cap ≥ $2B, 3+ analysts, Quality/Growth ≥ 50, positive operating margin. Top 10 by Value, max 3 per sector.</li>
+     <li><b>Under $25:</b> price below $25 at the last close, same Value score and Quality/Growth ≥ 50 floor as Undervalued, positive operating margin, top 10 by Value, max 3 per sector. Standard floors are market cap ≥ $2B and 3+ analysts. Because very few stocks in this universe trade under $25 and qualify, if fewer than 10 pass, the list relaxes <b>only</b> the market-cap floor (to $1B) and analyst floor (to 2). Those picks carry a "relaxed floors" tag. The universe is not widened; it is still the four indexes.</li>
      <li><b>Sectors / industries:</b> top 5 by combined score (market cap ≥ $2B, positive operating margin).</li>
      <li><b>Index filters</b> only choose which stocks appear; scores stay sector-relative across the whole universe.</li></ul></div>
     <div class="box"><h3>Data</h3><p><b>Universe:</b> ${m.universe_size} stocks across the S&amp;P 500, Nasdaq-100, Dow 30 and Russell 1000 (${m.stocks} scored; share classes of one company merged).<br><b>Sources:</b></p><ul>${m.sources.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>

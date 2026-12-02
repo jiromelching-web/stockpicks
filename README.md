@@ -27,6 +27,7 @@ Each metric is a 0-100 percentile within the stock's sector (sectors with fewer 
 - Combined = 60% Quality/Growth + 40% Value.
 - Top 10: market cap >= $10B, 5+ analysts, Q >= 60, V >= 40, positive operating margin and FCF, 6-month return >= -40%, max 2 per sector.
 - Undervalued: top 10 by Value with Q >= 50, positive operating margin, market cap >= $2B, max 3 per sector.
+- Under $25: price below $25 at the last close, same Value score and Q >= 50 floor, positive operating margin, market cap >= $2B and 3+ analysts, top 10 by Value, max 3 per sector. If fewer than 10 qualify it relaxes only market cap (>= $1B) and analysts (>= 2) and tags those picks. Same four-index universe.
 - Sector and industry lists: top 5 by combined score.
 
 Knobs are constants near the top of `scripts/refresh.py` (`QG`, `VAL`, `W_COMBINED`, `eligible_top`, `eligible_under`).

@@ -441,6 +441,15 @@ def relaxed_top(r):
 def eligible_under(r):
     return (r["q"] is not None and r["v"] is not None and (r["mcap"] or 0) >= 2e9 and (r["n_analysts"] or 0) >= 3 and r["q"] >= 50 and (r["op_m"] or 0) > 0)
 
+UNDER_PRICE = 25.0
+
+def under25_ok(r, relaxed=False):
+    """Same Value score and Quality/Growth floor (50) as the Undervalued list, price below $25 at the last close.
+    relaxed=True lowers only the market-cap (>= $1B) and analyst-count (>= 2) floors."""
+    if not (valid(r["q"]) and valid(r["v"]) and valid(r["price"]) and r["price"] < UNDER_PRICE and r["q"] >= 50 and (r["op_m"] or 0) > 0):
+        return False
+    return (r["mcap"] or 0) >= (1e9 if relaxed else 2e9) and (r["n_analysts"] or 0) >= (2 if relaxed else 3)
+
 def pick(rows, key, n, per_sector=None):
     out, cnt = [], {}
     for r in sorted(rows, key=lambda r: -r[key]):
@@ -476,8 +485,17 @@ def build_lists(stocks):
                 if cnt.get(r["sector"], 0) >= 2:
                     continue
                 top10 = top10 + [r["ticker"]]; cnt[r["sector"]] = cnt.get(r["sector"], 0) + 1
+        c_strict = [r for r in rows if under25_ok(r)]
+        u25 = pick(c_strict, "v", 10, per_sector=3)
+        u25_relaxed = []
+        if len(u25) < 10:      # too few pass the standard floors: relax market cap / analyst count for this list only
+            u25 = pick([r for r in rows if under25_ok(r, True)], "v", 10, per_sector=3)
+            strict_set = {r["ticker"] for r in c_strict}
+            u25_relaxed = [t for t in u25 if t not in strict_set]
         lists[key] = {"count": len(rows), "top10_strict": len(strict),
                       "top10": top10,
+                      "under25": u25, "under25_relaxed": u25_relaxed,
+                      "under25_strict_candidates": len(c_strict), "under25_candidates": sum(1 for r in rows if under25_ok(r, True)),
                       "undervalued": pick([r for r in rows if eligible_under(r)], "v", 10, per_sector=3),
                       "sectors": sectors, "industries": industries}
     return lists
@@ -619,7 +637,7 @@ def main():
     # news for every stock that appears in any list
     need = set()
     for L in lists.values():
-        need |= set(L["top10"]) | set(L["undervalued"])
+        need |= set(L["top10"]) | set(L["undervalued"]) | set(L["under25"])
         for v in list(L["sectors"].values()) + list(L["industries"].values()):
             need |= set(v)
     byt = {s["ticker"]: s for s in out_stocks}
